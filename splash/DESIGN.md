@@ -866,6 +866,17 @@ Per the `generate-consistent-og-images` skill, two preservation layers apply to 
 - **Subject-first framing for overlay-bearing imagery.** Saying *"clerks in the lower third"* alone is not enough. Lead with the empty region as a first-class rendered subject; the subject won't be left as residue, it has to be declared, named, and given content.
 - **Pulling a *different* subject family for one aspect ratio.** All augment-it OG imagery uses the mailroom-and-filing-clerks subject canon. Don't substitute "abstract module-federation diagram" for the square format because square is harder to compose — recrop the canonical scene instead.
 
+### Trademark pack
+
+All in `public/`, all vector paths.
+
+| Piece | File | Notes |
+|---|---|---|
+| appIcon | `appIcon__Augment-It.svg` | Also the tab icon (`<link rel="icon">`) |
+| favicon | `favicon.svg` | Same art as the appIcon, which reads at 16px as drawn |
+| wordmark | `wordmark__Augment-It.svg` | The source of the brand-spine gradient above |
+| trademark | `trademark__Augment-It.svg` | appIcon + wordmark, wordmark at 0.55 × icon height |
+
 ## Do's and Don'ts
 
 - **Do** use semantic tokens (`--color-*`, `--font__*`) in component styles. Never hard-code a hex value. The splash has three modes; a component that hard-codes will look right in exactly one of them.
