@@ -80,10 +80,10 @@ A new 4.0 datastore starts its databases at **compatibility level 4**, where a `
 | 2 | Inventory `DEFINE ACCESS` methods that carry signing keys | DB-version agent | **Blocked**, same cause |
 | 3 | Rehearse export → local restore, and list what goes missing | DB-version agent | Rehearsed on synthetic data; production export blocked |
 | 4 | Verify the export, then start 4.0.1 with the opt-in flag on a *copy* of the datastore (`upgrade-check` doesn't exist; tooling is planned for 4.1) | DB-version agent | Rehearsed on synthetic data |
-| 5 | Bump `surrealdb` to 2.2.2 in all three packages; tests green on 3.x | Code agent | Open |
-| 6 | Replace the archived MCP image with the built-in or hosted MCP server | Code agent | Open |
-| 7 | Add `ORDER BY` to the three `LIMIT 1` queries | Code agent | Open |
-| 8 | CI job against 4.0.1, with the test database at compatibility level 3 | Code agent | Open |
+| 5 | Bump `surrealdb` to 2.2.2 in all three packages; tests green on 3.x | Code agent | Done on `fix/surrealdb-4-readiness` (`f7f62c8`) |
+| 6 | Replace the archived MCP image with the built-in or hosted MCP server | Code agent | Written (`64543f3`); **never run** |
+| 7 | Add `ORDER BY` to the `LIMIT 1` queries that can match more than one row | Code agent | Done (`6976840`); 13 sites |
+| 8 | CI job against 4.0.1, with the test database at compatibility level 3 | Code agent | Done (`2b6e836`, `62e8aa5`); the 3.x job now runs on 3.3.5 |
 | 9 | Move production to 3.3.5 if below it, **with operator sign-off** | Operator | Open |
 | 10 | Upgrade a copy to 4.0, then production, **with operator sign-off**; rebuild B-tree indexes | Operator | Blocked on 1–8 |
 
@@ -121,7 +121,16 @@ A local 3.3.5 datastore was built with a `SCHEMAFULL` table, a `UNIQUE` index, a
 
 ### CI pin
 
-`.github/workflows/ci.yml` pins `v3.2.0`, which is below 3.3.0 and so exposed to GHSA-w5v9-jc5f-5rmc. The code agent's branch moves the 3.x job to `v3.3.5`.
+`.github/workflows/ci.yml` pinned `v3.2.0`, which is below 3.3.0 and so exposed to GHSA-w5v9-jc5f-5rmc. The fix branch moves the 3.x job to `v3.3.5`.
+
+### Code fixes on `fix/surrealdb-4-readiness` (not merged)
+
+- **Tests:** the resolver suite passed 26/26 on 3.2.0, 3.3.5 and 4.0.1, and person-enrichment passed 22/22 on 3.2.0 and 3.3.5. There were no API breaks from SDK 2.0.4 to 2.2.2. `pnpm typecheck` still fails on an existing `e2e` problem: it's missing `@types/node`. That failure came before this branch.
+- **The `ORDER BY` projection rule still holds on 3.2.0.** There, `SELECT k … ORDER BY id` is a parse error, so `id` was added to those projections. 3.3.5 and 4.0.1 don't need it.
+- **On 4.x, the test helper sets the database to compatibility level 3.** A dedicated test proves the setting takes effect: without it, 4.0.1 asks for `MIGRATE EXISTING ROWS`.
+- **`setClientBrief`'s `UPSERT … WHERE` behaves the same on all three versions**, and a new test now pins that behaviour.
+- **The MCP launcher** bridges stdio to `https://<host>/mcp` through `mcp-remote@0.17.2`, with credentials passed through the environment. The request shape was checked with curl against local 3.2.0 and 4.0.1 servers, but the bridge itself never ran, and nothing ran against Cloud. Two things could fail on first use. If production is below 3.1, it has no `/mcp`. If Cloud rejects the Host header, use the hosted server at `https://mcp.surrealdb.com` instead.
+- **Side finding:** on 3.2 and later, `getClientBrief` throws if `relevance_briefs` has never been written. That's harmless in production, and it was left unchanged.
 
 ## Related
 
