@@ -96,7 +96,7 @@ for (const personId of uniqueSubjects) {
   );
   const x_url = xRes?.[0]?.[0] ?? null;
 
-  const affRes = await db.query(`SELECT out.complete_name AS org_name, kind FROM affiliations WHERE in = $id LIMIT 1;`, { id: personId });
+  const affRes = await db.query(`SELECT id, out.complete_name AS org_name, kind FROM affiliations WHERE in = $id ORDER BY id LIMIT 1;`, { id: personId });
   const aff = affRes?.[0]?.[0] ?? {};
 
   allPeople.push({

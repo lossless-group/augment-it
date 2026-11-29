@@ -75,6 +75,7 @@ async function findPairEdge(db: Surreal, a: unknown, b: unknown): Promise<PairEd
     `SELECT id, in, out, rel, kind, description, client_access FROM affiliations
        WHERE edge_type = 'org_org'
          AND ((in = $a AND out = $b) OR (in = $b AND out = $a))
+       ORDER BY id
        LIMIT 1;`,
     { a, b },
   );
@@ -340,6 +341,7 @@ export async function addOrgTag(
   const existing = await db.query(
     `SELECT VALUE id FROM observations
        WHERE subject = $org AND predicate = 'has_tag' AND object = $tag AND client = $client
+       ORDER BY id
        LIMIT 1;`,
     { org, tag, client: input.client },
   );

@@ -256,6 +256,7 @@
                OR $domain IN org_links.*.url_domain
                OR $domain IN org_corpus.*.url_domain
              )
+           ORDER BY id
            LIMIT 1`,
         { client: CLIENT, domain },
       );

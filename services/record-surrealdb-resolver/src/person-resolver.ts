@@ -404,7 +404,7 @@ export async function applyPersonResolution(
     // create — but defend against a race (same linkedin_url landed since candidates loaded).
     if (record.linkedin_url) {
       const existing = await db.query(
-        `SELECT ${PERSON_FIELDS} FROM persons WHERE linkedin_profile_url = $url LIMIT 1`,
+        `SELECT ${PERSON_FIELDS} FROM persons WHERE linkedin_profile_url = $url ORDER BY id LIMIT 1`,
         { url: record.linkedin_url.trim() },
       );
       person = ((existing?.[0] as PersonRow[]) ?? [])[0] ?? null;
@@ -564,7 +564,7 @@ export async function applyPersonAffiliation(
   let affiliation_created = false;
   if (person) {
     const already = await db.query(
-      `SELECT VALUE id FROM affiliations WHERE in = $person AND out = $org LIMIT 1;`,
+      `SELECT VALUE id FROM affiliations WHERE in = $person AND out = $org ORDER BY id LIMIT 1;`,
       { person: person.id, org: org.id },
     );
     const hasEdge = !!(already?.[0] as unknown[])?.[0];
@@ -677,7 +677,7 @@ export async function applyAffiliationRating(
   if (!orgId) throw new Error(`organization not found: ${input.org_slug}`);
 
   const edge = await db.query(
-    'SELECT VALUE id FROM affiliations WHERE in = $person AND out = $org LIMIT 1;',
+    'SELECT VALUE id FROM affiliations WHERE in = $person AND out = $org ORDER BY id LIMIT 1;',
     { person: person.id, org: orgId },
   );
   const edgeId = ((edge?.[0] as unknown[]) ?? [])[0];
@@ -775,7 +775,7 @@ export async function getAffiliationDetail(
   if (!org) throw new Error(`organization not found: ${input.org_slug}`);
 
   const affRes = await db.query(
-    `SELECT kind, relevance, relevance_note FROM affiliations WHERE in = $person AND out = $org LIMIT 1;`,
+    `SELECT id, kind, relevance, relevance_note FROM affiliations WHERE in = $person AND out = $org ORDER BY id LIMIT 1;`,
     { person: person.id, org: org.id },
   );
   const aff = ((affRes?.[0] as AffiliationEdgeRow[]) ?? [])[0] ?? {};

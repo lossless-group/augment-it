@@ -546,7 +546,7 @@ export function registerDomainHandlers(nc: NatsConnection): void {
   const usageOf = async (db: Surreal, a: SourceRef) =>
     first<{ source_slug?: string }>(
       await db.query(
-        'SELECT source_slug FROM source_usages WHERE source_uuid = $u AND client_slug = $c AND domain_type = $t AND domain_slug = $s LIMIT 1',
+        'SELECT id, source_slug FROM source_usages WHERE source_uuid = $u AND client_slug = $c AND domain_type = $t AND domain_slug = $s ORDER BY id LIMIT 1',
         { u: a.source_uuid, c: a.client_slug, t: a.domain_type, s: a.domain_slug },
       ),
     );
@@ -737,7 +737,7 @@ export function registerDomainHandlers(nc: NatsConnection): void {
         await ensureDomainSchema(db);
         const usage = first<{ source_slug?: string }>(
           await db.query(
-            'SELECT source_slug FROM source_usages WHERE source_uuid = $u AND client_slug = $c AND domain_type = $t AND domain_slug = $s LIMIT 1',
+            'SELECT id, source_slug FROM source_usages WHERE source_uuid = $u AND client_slug = $c AND domain_type = $t AND domain_slug = $s ORDER BY id LIMIT 1',
             { u: args.source_uuid, c: args.client_slug, t: args.domain_type, s: args.domain_slug },
           ),
         );
@@ -781,7 +781,7 @@ export function registerDomainHandlers(nc: NatsConnection): void {
         const res = await applyTag(db, a);
         const row = first<{ tags?: string[]; source_slug?: string }>(
           await db.query(
-            'SELECT tags, source_slug FROM source_usages WHERE source_uuid = $u AND client_slug = $c AND domain_type = $t AND domain_slug = $s LIMIT 1',
+            'SELECT id, tags, source_slug FROM source_usages WHERE source_uuid = $u AND client_slug = $c AND domain_type = $t AND domain_slug = $s ORDER BY id LIMIT 1',
             { u: a.source_uuid, c: a.client_slug, t: a.domain_type, s: a.domain_slug },
           ),
         );

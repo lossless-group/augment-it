@@ -487,7 +487,7 @@ async function upsertOpportunity(
   // 1:1 with record_uuid per client. Same record re-resolved → update; a different
   // record (even same org) is a separate opportunity by construction.
   const existing = await db.query(
-    'SELECT VALUE id FROM opportunities WHERE client = $client AND record_uuid = $record_uuid LIMIT 1',
+    'SELECT VALUE id FROM opportunities WHERE client = $client AND record_uuid = $record_uuid ORDER BY id LIMIT 1',
     { client: args.client, record_uuid: args.record_uuid },
   );
   const hit = (existing?.[0] as unknown[])?.[0];
