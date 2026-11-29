@@ -102,9 +102,11 @@ jobs:
       # stops being read. Bump the version here on purpose.
       # (install.surrealdb.com's script is not used — it rejects --yes and
       # prompts, which hangs or exits 2 on a runner.)
+      # v3.3.5: the latest 3.x, the release 4.0 expects to upgrade from, and
+      # past 3.3.0's fix for GHSA-w5v9-jc5f-5rmc. The 4.x job below tracks 4.0.
       - name: Install SurrealDB CLI (Groups E/J spawn it)
         env:
-          SURREAL_VERSION: v3.2.0
+          SURREAL_VERSION: v3.3.5
         run: |
           curl -sSfL "https://github.com/surrealdb/surrealdb/releases/download/${SURREAL_VERSION}/surreal-${SURREAL_VERSION}.linux-amd64.tgz" \
             | sudo tar -xz -C /usr/local/bin
@@ -127,6 +129,35 @@ jobs:
         run: pnpm --dir services/content-ingest test
       - name: Group G — corpora-curator
         run: pnpm --dir apps/corpora-curator test
+
+  # The resolver suite against SurrealDB 4.x, ahead of moving production.
+  # Non-blocking on purpose: it reports, the 3.x job above gates. The test
+  # harness creates its database at compatibility level 3 on a 4.x server,
+  # because that is the level production keeps after an upgrade from 3.x;
+  # test/compatibility.test.ts fails if that pin stops taking effect.
+  # See context-v/issues/SurrealDB-4-Readiness-SDK-MCP-Restore-and-Server-Version.md
+  resolver-surreal-4:
+    name: resolver tests · SurrealDB 4.x (non-blocking)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install SurrealDB CLI
+        env:
+          SURREAL_VERSION: v4.0.1
+        run: |
+          curl -sSfL "https://github.com/surrealdb/surrealdb/releases/download/${SURREAL_VERSION}/surreal-${SURREAL_VERSION}.linux-amd64.tgz" \
+            | sudo tar -xz -C /usr/local/bin
+      - name: Verify surreal is on PATH
+        run: surreal version
+      - name: Groups E/J — resolver
+        run: pnpm --dir services/record-surrealdb-resolver test
 
   # Structural invariants S1-S3: every source dir claimed by exactly one
   # TypeScript project, every unit config extending a profile, every unit
