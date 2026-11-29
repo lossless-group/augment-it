@@ -76,10 +76,10 @@ A new 4.0 datastore starts its databases at **compatibility level 4**, where a `
 
 | # | Step | Owner | Status |
 |---|---|---|---|
-| 1 | Read production's server version (read-only) and record it here | DB-version agent | Open |
-| 2 | Inventory `DEFINE ACCESS` methods that carry signing keys | DB-version agent | Open |
-| 3 | Rehearse export → local restore, and list what goes missing | DB-version agent | Open |
-| 4 | Run `upgrade-check` from 3.3.5 against the restored copy | DB-version agent | Open |
+| 1 | Read production's server version (read-only) and record it here | DB-version agent | **Blocked**: instance unreachable (see below) |
+| 2 | Inventory `DEFINE ACCESS` methods that carry signing keys | DB-version agent | **Blocked**, same cause |
+| 3 | Rehearse export → local restore, and list what goes missing | DB-version agent | Rehearsed on synthetic data; production export blocked |
+| 4 | Verify the export, then start 4.0.1 with the opt-in flag on a *copy* of the datastore (`upgrade-check` doesn't exist; tooling is planned for 4.1) | DB-version agent | Rehearsed on synthetic data |
 | 5 | Bump `surrealdb` to 2.2.2 in all three packages; tests green on 3.x | Code agent | Open |
 | 6 | Replace the archived MCP image with the built-in or hosted MCP server | Code agent | Open |
 | 7 | Add `ORDER BY` to the three `LIMIT 1` queries | Code agent | Open |
@@ -88,6 +88,40 @@ A new 4.0 datastore starts its databases at **compatibility level 4**, where a `
 | 10 | Upgrade a copy to 4.0, then production, **with operator sign-off**; rebuild B-tree indexes | Operator | Blocked on 1–8 |
 
 Production is never upgraded by an agent. Steps 9 and 10 need an explicit go-ahead.
+
+## Findings, 2026-11-28
+
+### Production didn't respond
+
+Read-only probes around 00:24–00:27 UTC got no answer:
+
+- `GET /version` and `GET /health` returned **503**, over both HTTP/2 and HTTP/1.1, including after six retries 15 seconds apart.
+- The WebSocket upgrade to `/rpc` returned **403**.
+- The JS SDK 2.0.4 timed out.
+- `surreal export` failed on `/health` with the 3.3.5 CLI and the 4.0.1 CLI alike.
+
+The likeliest cause is that Cloud paused the instance. Resuming it is a Studio action, and an agent may not take it. **Next step: the operator checks the instance status in SurrealDB Studio and resumes it.** Then rerun rows 1–3, which are scripted and quick.
+
+Whether a 4.0 CLI can export from this 3.x server is still unknown, because both CLIs failed before reaching the export.
+
+### `upgrade-check` doesn't exist
+
+The 3.3.5 and 4.0.1 binaries and Surreal CLI 1.0.0 all answer `unrecognized subcommand 'upgrade-check'`. That matches the guide, which says upgrade tooling is planned for 4.1. Row 4 is reworded to fit.
+
+### Restore rehearsal on synthetic data
+
+A local 3.3.5 datastore was built with a `SCHEMAFULL` table, a `UNIQUE` index, a datetime-ended index, a keyed JWT access method and a RECORD access method. It held no client data.
+
+- **The export redacts every signing key as `KEY '[REDACTED]'`.** That includes the key a RECORD access method generates for itself, so **every record access counts as keyed**, not only JWT methods with an explicit key.
+- **4.0.1 refuses the 3.x datastore without the flag**, as documented, and leaves it untouched.
+- **With `SURREAL_EXPERIMENTAL_UPGRADE_FROM_3X=true` on a copy, 4.0.1 starts.** Counts came through intact, both access methods survived, and the database reported `compatibility: 3`.
+- **Importing the 3.3.5 dump into a fresh 4.0.1 database fails partway**: "names the redaction placeholder as its key". The data was restored, but the database came back with **zero access methods**.
+
+**What this means:** a rollback that restores from an export loses every access method, record access included. An upgrade-in-place on a copy keeps them. Before any 4.0 move, keep every `DEFINE ACCESS` definition, with its real key, somewhere outside the dump.
+
+### CI pin
+
+`.github/workflows/ci.yml` pins `v3.2.0`, which is below 3.3.0 and so exposed to GHSA-w5v9-jc5f-5rmc. The code agent's branch moves the 3.x job to `v3.3.5`.
 
 ## Related
 
