@@ -13,6 +13,9 @@
 // services/record-surrealdb-resolver/src/domains.ts (which is module-private
 // and process-flag-guarded, so it can't be reused directly against a second
 // fresh DB in one worker). If that DDL changes, mirror it here.
+//
+// On a 4.x server the test database is created at compatibility level 3, the
+// level an upgraded production database keeps (see pinCompatibilityLevel3).
 
 import { spawn, type ChildProcess } from 'node:child_process';
 import { Surreal } from 'surrealdb';
@@ -52,6 +55,31 @@ async function waitForHealth(port: number, timeoutMs = 15_000): Promise<void> {
   throw new Error(`ephemeral surreal never became healthy on :${port}`);
 }
 
+/** Major version of the server the SDK is connected to (e.g. 4 for
+ *  "surrealdb-4.0.1"). */
+async function serverMajor(db: Surreal): Promise<number> {
+  const v = await db.version();
+  const raw = typeof v === 'string' ? v : String((v as { version?: string }).version ?? '');
+  const m = /(\d+)\.\d+\.\d+/.exec(raw);
+  if (!m) throw new Error(`could not read a server version from ${JSON.stringify(v)}`);
+  return Number(m[1]);
+}
+
+/** On 4.x, create the test database at compatibility level 3 before using it.
+ *
+ *  A database that SurrealDB 4.0 creates starts at level 4, where a SCHEMAFULL
+ *  table holding records refuses a field change without MIGRATE EXISTING ROWS.
+ *  Production, once upgraded from 3.x, keeps its databases at level 3. Without
+ *  this the 4.x CI job would test schema rules production does not have.
+ *  3.x has no COMPATIBILITY clause, and every database there already behaves
+ *  as level 3, so this is a no-op below 4. */
+async function pinCompatibilityLevel3(db: Surreal, database: string): Promise<void> {
+  if ((await serverMajor(db)) < 4) return;
+  await db.query(
+    `DEFINE NAMESPACE IF NOT EXISTS test; USE NS test; DEFINE DATABASE IF NOT EXISTS ${database} COMPATIBILITY 3;`,
+  );
+}
+
 export async function startEphemeralSurreal(): Promise<EphemeralSurreal> {
   let lastErr: unknown;
   for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -66,6 +94,7 @@ export async function startEphemeralSurreal(): Promise<EphemeralSurreal> {
       const db = new Surreal();
       await db.connect(`ws://127.0.0.1:${port}/rpc`);
       await db.signin({ username: 'root', password: 'root' });
+      await pinCompatibilityLevel3(db, `t${port}`);
       await db.use({ namespace: 'test', database: `t${port}` });
       await db.query(SCHEMA_DDL);
       const stop = async () => {
