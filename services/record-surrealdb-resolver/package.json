@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@nats-io/transport-node": "^3.4.0",
-    "surrealdb": "^2.0.4"
+    "surrealdb": "^2.2.2"
   },
   "devDependencies": {
     "@types/node": "^26.1.0",

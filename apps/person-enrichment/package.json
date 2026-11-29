@@ -15,7 +15,7 @@
     "@augment-it/shared-ui": "workspace:*",
     "@augment-it/theme": "workspace:*",
     "@augment-it/workspace": "workspace:*",
-    "surrealdb": "^2.0.4",
+    "surrealdb": "^2.2.2",
     "svelte": "^5.56.4"
   },
   "devDependencies": {
